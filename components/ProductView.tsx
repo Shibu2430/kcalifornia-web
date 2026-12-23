@@ -3,8 +3,9 @@
 // "100 g / typical portion" switch, nutrition table and macro chart.
 
 import { useState } from "react";
-import type { Nutrient, VariantData } from "@/lib/directus";
+import type { Lang, Nutrient, VariantData } from "@/lib/directus";
 import { formatAmount, gramsToOz, withUnit } from "@/lib/format";
+import { LOCALE, T } from "@/lib/i18n";
 
 // US wording for the English site (database names are neutral/British)
 const EN_LABEL: Record<string, string> = {
@@ -21,15 +22,14 @@ const MAIN = ["energy_kcal", "protein", "carbohydrate", "sugars_total", "fiber",
               "fat_total", "fat_saturated", "sodium", "potassium"];
 const SKIP = new Set(["energy_kj"]);
 
-const RATINGS = ["Nutritional value", "Weight loss", "Health", "Value for money"];
-
 const MACRO = [
-  { code: "carbohydrate", label: "Carbs", kcalPerGram: 4, color: "#e39d57" },
-  { code: "protein", label: "Protein", kcalPerGram: 4, color: "#3f5bd8" },
-  { code: "fat_total", label: "Fat", kcalPerGram: 9, color: "#7a4b24" },
+  { code: "carbohydrate", kcalPerGram: 4, color: "#e39d57" },
+  { code: "protein", kcalPerGram: 4, color: "#3f5bd8" },
+  { code: "fat_total", kcalPerGram: 9, color: "#7a4b24" },
 ];
 
 type Props = {
+  lang: Lang;
   name: string;
   categoryName: string | null;
   variants: VariantData[];
@@ -38,15 +38,17 @@ type Props = {
   dailyValues: Record<string, number>;
 };
 
-export function ProductView({ name, categoryName, variants, defaultVariantId, nutrients, dailyValues }: Props) {
+export function ProductView({ lang, name, categoryName, variants, defaultVariantId, nutrients, dailyValues }: Props) {
   const [variantId, setVariantId] = useState(
     variants.find((v) => v.id === defaultVariantId)?.id ?? variants[0]?.id,
   );
   const [perPortion, setPerPortion] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
+  const t = T[lang];
+  const loc = LOCALE[lang];
   const variant = variants.find((v) => v.id === variantId);
-  if (!variant) return <p className="container">No data for this product yet.</p>;
+  if (!variant) return <p className="container">{t.noProductData}</p>;
 
   const portion = variant.typicalPortion;
   const factor = perPortion && portion ? portion.grams / 100 : 1;
@@ -54,11 +56,11 @@ export function ProductView({ name, categoryName, variants, defaultVariantId, nu
   const kcalShown = kcal100 !== undefined ? kcal100 * factor : undefined;
 
   const byCode = Object.fromEntries(nutrients.map((n) => [n.code, n]));
-  const label = (n: Nutrient) => EN_LABEL[n.code] ?? n.name_en;
+  const label = (n: Nutrient) => (lang === "en" ? EN_LABEL[n.code] ?? n.name_en : n.name_pl);
   const extra = nutrients.filter((n) => !MAIN.includes(n.code) && !SKIP.has(n.code) && variant.values[n.code] !== undefined);
 
   // Where the calories come from (Atwater 4/4/9)
-  const macroKcal = MACRO.map((m) => ({ ...m, kcal: (variant.values[m.code] ?? 0) * m.kcalPerGram }));
+  const macroKcal = MACRO.map((m) => ({ ...m, label: t.macro[m.code], kcal: (variant.values[m.code] ?? 0) * m.kcalPerGram }));
   const macroTotal = macroKcal.reduce((s, m) => s + m.kcal, 0);
   const macroPct = macroKcal.map((m) => ({ ...m, pct: macroTotal ? (m.kcal / macroTotal) * 100 : 0 }));
 
@@ -70,7 +72,7 @@ export function ProductView({ name, categoryName, variants, defaultVariantId, nu
     return (
       <div className="nf-row" key={code}>
         <span className="nf-name">{label(n)}</span>
-        <strong>{amount === undefined ? <span className="muted">no data</span> : withUnit(amount * factor, n.unit)}</strong>
+        <strong>{amount === undefined ? <span className="muted">{t.noData}</span> : withUnit(amount * factor, n.unit, loc, lang)}</strong>
         <span className="nf-dv">
           {amount !== undefined && dv ? `${Math.round(((amount * factor) / dv) * 100)}%` : "—"}
         </span>
@@ -93,19 +95,18 @@ export function ProductView({ name, categoryName, variants, defaultVariantId, nu
             </p>
             {kcal100 !== undefined ? (
               <div className="kcal-big">
-                <span className="kcal-num">{formatAmount(kcal100, "kcal")}</span>
-                <span className="kcal-unit">calories per 100 g ({gramsToOz(100)} oz)</span>
+                <span className="kcal-num">{formatAmount(kcal100, "kcal", loc)}</span>
+                <span className="kcal-unit">{t.per100.replace("{oz}", gramsToOz(100).toLocaleString(loc))}</span>
               </div>
             ) : (
-              <p className="muted">Calories: no data yet</p>
+              <p className="muted">{t.noKcal}</p>
             )}
             {portion && kcal100 !== undefined && (
               <p className="muted small">
-                {portion.label} ({formatAmount(portion.grams, "g")} g) has{" "}
-                {formatAmount((kcal100 * portion.grams) / 100, "kcal")} calories
+                {t.portionLine(portion.label, formatAmount(portion.grams, "g", loc), formatAmount((kcal100 * portion.grams) / 100, "kcal", loc))}
               </p>
             )}
-            <div role="group" aria-label="Form" className="chips">
+            <div role="group" aria-label={t.form} className="chips">
               {variants.map((v) => (
                 <button
                   key={v.id}
@@ -123,7 +124,7 @@ export function ProductView({ name, categoryName, variants, defaultVariantId, nu
         {/* Ratings: placeholders until the rules are agreed */}
         <div className="ratings">
           <div className="rating-grid">
-            {RATINGS.map((r) => (
+            {t.ratings.map((r) => (
               <div className="card rating" key={r}>
                 <div className="rating-head">
                   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
@@ -131,17 +132,17 @@ export function ProductView({ name, categoryName, variants, defaultVariantId, nu
                   </svg>
                   <span>{r}</span>
                 </div>
-                <strong>Coming soon</strong>
-                <span className="muted small">Rating rules are being finalized</span>
+                <strong>{t.comingSoon}</strong>
+                <span className="muted small">{t.rulesPending}</span>
               </div>
             ))}
           </div>
           <div className="legend">
-            <span><Star size={14} />Pro</span>
-            <span><Ring color="#3aa346" size={14} />Good</span>
-            <span><Ring color="#d99a00" size={14} />Fair</span>
-            <span><Ring color="#c7365f" size={14} />Poor</span>
-            <a href="#">How we rate</a>
+            <span><Star size={14} />{t.legend[0]}</span>
+            <span><Ring color="#3aa346" size={14} />{t.legend[1]}</span>
+            <span><Ring color="#d99a00" size={14} />{t.legend[2]}</span>
+            <span><Ring color="#c7365f" size={14} />{t.legend[3]}</span>
+            <a href="#">{t.howWeRate}</a>
           </div>
         </div>
       </section>
@@ -150,14 +151,14 @@ export function ProductView({ name, categoryName, variants, defaultVariantId, nu
         {/* Nutrition facts */}
         <div className="card nf">
           <div className="nf-head">
-            <h2>Nutrition facts</h2>
+            <h2>{t.nutritionFacts}</h2>
             {portion && (
-              <div className="toggle" role="group" aria-label="Amount">
+              <div className="toggle" role="group" aria-label={t.amount}>
                 <button aria-pressed={!perPortion} className={!perPortion ? "on" : ""} onClick={() => setPerPortion(false)}>
                   100 g
                 </button>
                 <button aria-pressed={perPortion} className={perPortion ? "on" : ""} onClick={() => setPerPortion(true)}>
-                  {portion.label} · {formatAmount(portion.grams, "g")} g
+                  {portion.label} · {formatAmount(portion.grams, "g", loc)} g
                 </button>
               </div>
             )}
@@ -165,12 +166,12 @@ export function ProductView({ name, categoryName, variants, defaultVariantId, nu
 
           {macroTotal > 0 && kcalShown !== undefined && (
             <div className="macro">
-              <Donut parts={macroPct} centre={formatAmount(kcalShown, "kcal")} />
+              <Donut parts={macroPct} centre={formatAmount(kcalShown, "kcal", loc)} unit={t.ringUnit} aria={t.ringAria} />
               <div className="macro-legend">
                 {macroPct.map((m, i) => (
                   <span key={m.code}>
                     <i style={{ background: m.color }} />
-                    {m.label} {Math.round(m.pct)}%{i === 0 ? " of calories" : ""}
+                    {m.label} {Math.round(m.pct)}%{i === 0 ? t.ofCalories : ""}
                   </span>
                 ))}
               </div>
@@ -178,33 +179,29 @@ export function ProductView({ name, categoryName, variants, defaultVariantId, nu
           )}
 
           <div className="nf-table">
-            <div className="nf-dvhead"><span>% DV</span></div>
+            <div className="nf-dvhead"><span>{t.dvHead}</span></div>
             {MAIN.map(row)}
             {showAll && extra.map((n) => row(n.code))}
           </div>
           {extra.length > 0 && (
             <button className="link-btn" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
-              {showAll ? "Show fewer nutrients" : `All nutrients (${extra.length} more)`}
+              {showAll ? t.showFewer : t.showAll(extra.length)}
             </button>
           )}
-          <p className="muted small">
-            % Daily Value is based on the FDA Daily Values. Calories have no Daily Value.
-            Source: USDA FoodData Central (public domain).
-          </p>
+          <p className="muted small">{t.dvNote}</p>
         </div>
 
         {/* Health conditions: placeholders until the colour rules are agreed */}
         <div className="card conditions">
-          <h2>For health conditions</h2>
-          <p className="muted small">General information for anyone with the condition, not medical advice.</p>
-          {["Diabetes and insulin resistance", "Hashimoto’s and hypothyroidism", "High blood pressure",
-            "IBS and the low-FODMAP diet", "High cholesterol", "Bloating"].map((c) => (
+          <h2>{t.conditionsTitle}</h2>
+          <p className="muted small">{t.conditionsNote}</p>
+          {t.conditions.map((c) => (
             <div className="condition" key={c}>
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="8.5" fill="none" stroke="#b9bbc1" strokeWidth="2.5" strokeDasharray="3 3" />
               </svg>
               <strong>{c}</strong>
-              <span className="muted small">Coming soon</span>
+              <span className="muted small">{t.comingSoon}</span>
             </div>
           ))}
         </div>
@@ -229,14 +226,14 @@ function Star({ size = 22 }: { size?: number }) {
   );
 }
 
-function Donut({ parts, centre }: { parts: { code: string; pct: number; color: string; label: string }[]; centre: string }) {
+function Donut({ parts, centre, unit, aria }: { parts: { code: string; pct: number; color: string; label: string }[]; centre: string; unit: string; aria: string }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   // where each part starts on the ring
   const starts = parts.map((_, i) => parts.slice(0, i).reduce((s, p) => s + (p.pct / 100) * c, 0));
   return (
     <svg width="128" height="128" viewBox="0 0 128 128" role="img"
-      aria-label={`Where the calories come from: ${parts.map((p) => `${p.label} ${Math.round(p.pct)}%`).join(", ")}`}>
+      aria-label={`${aria}: ${parts.map((p) => `${p.label} ${Math.round(p.pct)}%`).join(", ")}`}>
       <g transform="rotate(-90 64 64)" fill="none" strokeWidth="14">
         {parts.map((p, i) => (
           <circle key={p.code} cx="64" cy="64" r={r} stroke={p.color}
@@ -244,7 +241,7 @@ function Donut({ parts, centre }: { parts: { code: string; pct: number; color: s
         ))}
       </g>
       <text x="64" y="62" textAnchor="middle" fontSize="28" fontWeight="900" fill="#1c1d21">{centre}</text>
-      <text x="64" y="82" textAnchor="middle" fontSize="13" fill="#5f6168">calories</text>
+      <text x="64" y="82" textAnchor="middle" fontSize="13" fill="#5f6168">{unit}</text>
     </svg>
   );
 }

@@ -12,11 +12,12 @@ export function formatAmount(amount: number, unit: string, locale = "en-US"): st
   if (amount === 0) return "0";
   const decimals = amount < 100 ? 1 : 0;
   const value = trim(amount, decimals, locale);
-  return value === "0" ? `<0.1` : value;
+  return value === "0" ? `<${(0.1).toLocaleString(locale)}` : value;
 }
 
-export function withUnit(amount: number, unit: string, locale = "en-US"): string {
-  const u = UNIT_LABEL[unit] ?? unit;
+export function withUnit(amount: number, unit: string, locale = "en-US", lang = "en"): string {
+  // English pages show "18" next to "Calories"; Polish ones "18 kcal" next to "Energia"
+  const u = unit === "kcal" && lang === "pl" ? "kcal" : UNIT_LABEL[unit] ?? unit;
   return u ? `${formatAmount(amount, unit, locale)} ${u}` : formatAmount(amount, unit, locale);
 }
 

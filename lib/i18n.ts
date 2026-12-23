@@ -1,0 +1,85 @@
+// Words used on the site, per language. Food names and labels come from
+// Directus; only the site's own wording lives here.
+import type { Lang } from "./directus";
+
+export const LOCALE: Record<Lang, string> = { en: "en-US", pl: "pl-PL" };
+
+// Address of a product page in each language
+export const productHref = (lang: Lang, slug: string) =>
+  lang === "en" ? `/food/${slug}` : `/pl/produkt/${slug}`;
+export const homeHref = (lang: Lang) => (lang === "en" ? "/" : "/pl");
+
+export const T = {
+  en: {
+    searchLabel: "Search foods",
+    searchPlaceholder: "e.g. tomato calories",
+    nav: ["Foods", "Research", "Health", "Methodology"],
+    getApp: "Get the app",
+    foods: "Foods",
+    home: "kcalifornia home",
+    per100: "calories per 100 g ({oz} oz)", // {oz} is filled in by the page
+    portionLine: (label: string, g: string, kcal: string) => `${label} (${g} g) has ${kcal} calories`,
+    noKcal: "Calories: no data yet",
+    noData: "no data",
+    form: "Form",
+    ratings: ["Nutritional value", "Weight loss", "Health", "Value for money"],
+    comingSoon: "Coming soon",
+    rulesPending: "Rating rules are being finalized",
+    legend: ["Pro", "Good", "Fair", "Poor"],
+    howWeRate: "How we rate",
+    nutritionFacts: "Nutrition facts",
+    amount: "Amount",
+    macro: { carbohydrate: "Carbs", protein: "Protein", fat_total: "Fat" } as Record<string, string>,
+    ofCalories: " of calories",
+    ringUnit: "calories",
+    ringAria: "Where the calories come from",
+    dvHead: "% DV",
+    showAll: (n: number) => `All nutrients (${n} more)`,
+    showFewer: "Show fewer nutrients",
+    dvNote: "% Daily Value is based on the FDA Daily Values. Calories have no Daily Value. Source: USDA FoodData Central (public domain).",
+    conditionsTitle: "For health conditions",
+    conditionsNote: "General information for anyone with the condition, not medical advice.",
+    conditions: ["Diabetes and insulin resistance", "Hashimoto’s and hypothyroidism", "High blood pressure",
+                 "IBS and the low-FODMAP diet", "High cholesterol", "Bloating"],
+    noProductData: "No data for this product yet.",
+    footer: ["Data sources", "Rating methodology", "About"],
+    footerNote: "Data: USDA FoodData Central and other open databases. Values may be combined and recalculated.",
+    loading: "Loading…",
+  },
+  pl: {
+    searchLabel: "Szukaj produktów",
+    searchPlaceholder: "np. pomidor kcal",
+    nav: ["Produkty", "Badania", "Zdrowie", "Metodologia"],
+    getApp: "Pobierz aplikację",
+    foods: "Produkty",
+    home: "kcalifornia – strona główna",
+    per100: "kcal w 100 g",
+    portionLine: (label: string, g: string, kcal: string) => `${label} (${g} g) ma ${kcal} kcal`,
+    noKcal: "Kalorie: brak danych",
+    noData: "brak danych",
+    form: "Postać",
+    ratings: ["Wartość odżywcza", "Odchudzanie", "Zdrowie", "Stosunek jakości do ceny"],
+    comingSoon: "Wkrótce",
+    rulesPending: "Zasady oceny są w przygotowaniu",
+    legend: ["Pro", "Dobre", "Średnie", "Słabe"],
+    howWeRate: "Jak oceniamy",
+    nutritionFacts: "Wartości odżywcze",
+    amount: "Ilość",
+    macro: { carbohydrate: "Węglowodany", protein: "Białko", fat_total: "Tłuszcz" } as Record<string, string>,
+    ofCalories: " kalorii",
+    ringUnit: "kcal",
+    ringAria: "Skąd pochodzą kalorie",
+    dvHead: "% RWS",
+    showAll: (n: number) => `Wszystkie składniki (jeszcze ${n})`,
+    showFewer: "Pokaż mniej składników",
+    dvNote: "% RWS – referencyjna wartość spożycia dla przeciętnej osoby dorosłej (8400 kJ / 2000 kcal), rozporządzenie (UE) nr 1169/2011. Źródło danych: USDA FoodData Central (domena publiczna).",
+    conditionsTitle: "Przy chorobach",
+    conditionsNote: "Ogólne informacje dla osób z daną chorobą, nie porada medyczna.",
+    conditions: ["Cukrzyca i insulinooporność", "Hashimoto i niedoczynność tarczycy", "Nadciśnienie",
+                 "IBS i dieta low FODMAP", "Wysoki cholesterol", "Wzdęcia"],
+    noProductData: "Brak danych dla tego produktu.",
+    footer: ["Źródła danych", "Metodologia ocen", "O nas"],
+    footerNote: "Dane: USDA FoodData Central i inne otwarte bazy danych. Wartości mogą być łączone i przeliczane.",
+    loading: "Wczytywanie…",
+  },
+};
