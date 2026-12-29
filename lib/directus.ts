@@ -230,3 +230,103 @@ export async function getNormTable(): Promise<NormTable> {
   }));
   return { sets, groups: ageGroups, values: buildNormValues(normRows, ageGroups) };
 }
+
+// ---------------------------------------------------------------------
+// Lists for the home page, category pages and search: every food with
+// its name, slug, category, calories (default variant) and synonyms.
+// One cached list for the whole site; fine for a few thousand foods.
+// ---------------------------------------------------------------------
+export type FoodListItem = {
+  name: string;
+  slug: string;
+  categoryId: string | null;
+  kcal: number | null;          // per 100 g, default variant
+  priority: number;             // lower = more searched (seo_priority)
+  synonyms: string[];
+};
+
+export type CategoryItem = {
+  id: string;
+  name: string;
+  slug: string;
+  otherSlug: string | null;     // the same category in the other language
+  enSlug: string | null;        // used to pick the category's colour
+  count: number;
+};
+
+export async function getFoodList(lang: Lang): Promise<FoodListItem[]> {
+  "use cache";
+  cacheLife("minutes");
+
+  type P = {
+    id: string; seo_priority: number | null; default_variant_id: string | null;
+    category_id: string | null;
+    translations: { lang: string; name: string; slug: string; status: string }[];
+  };
+  const [products, kcal, synonyms] = await Promise.all([
+    directus<P[]>("/items/products", {
+      ...published("status"),
+      limit: "-1",
+      fields: "id,seo_priority,default_variant_id,category_id,translations.lang,translations.name,translations.slug,translations.status",
+    }),
+    directus<{ variant_id: string; amount: string }[]>("/items/nutrient_values", {
+      "filter[nutrient_id][code][_eq]": "energy_kcal",
+      ...published("status"),
+      limit: "-1",
+      fields: "variant_id,amount",
+    }),
+    directus<{ product_id: string; term: string }[]>("/items/synonyms", {
+      "filter[lang][_eq]": lang,
+      limit: "-1",
+      fields: "product_id,term",
+    }),
+  ]);
+  const kcalByVariant = new Map(kcal.map((k) => [k.variant_id, Number(k.amount)]));
+  const out: FoodListItem[] = [];
+  for (const p of products) {
+    const t = p.translations.find((x) => x.lang === lang && (INCLUDE_DRAFTS || x.status === "published"));
+    if (!t) continue;
+    out.push({
+      name: t.name,
+      slug: t.slug,
+      categoryId: p.category_id,
+      kcal: p.default_variant_id ? kcalByVariant.get(p.default_variant_id) ?? null : null,
+      priority: p.seo_priority ?? 0,
+      synonyms: synonyms.filter((s) => s.product_id === p.id).map((s) => s.term),
+    });
+  }
+  return out.sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name, lang));
+}
+
+export async function getCategories(lang: Lang): Promise<CategoryItem[]> {
+  "use cache";
+  cacheLife("minutes");
+
+  const other: Lang = lang === "en" ? "pl" : "en";
+  const [cats, foods] = await Promise.all([
+    directus<{ id: string; sort_order: number; translations: { lang: string; name: string; slug: string }[] }[]>(
+      "/items/categories",
+      {
+        ...published("status"),
+        sort: "sort_order",
+        limit: "-1",
+        fields: "id,sort_order,translations.lang,translations.name,translations.slug",
+      },
+    ),
+    getFoodList(lang),
+  ]);
+  return cats
+    .map((c): CategoryItem | null => {
+      const t = pick(c.translations, lang);
+      if (!t) return null;
+      return {
+        id: c.id,
+        name: t.name as string,
+        slug: t.slug as string,
+        otherSlug: (pick(c.translations, other)?.slug as string) ?? null,
+        enSlug: (pick(c.translations, "en")?.slug as string) ?? null,
+        count: foods.filter((f) => f.categoryId === c.id).length,
+      };
+    })
+    .filter((c): c is CategoryItem => c !== null);
+}

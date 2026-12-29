@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getNormTable, getProductPage, type Lang } from "@/lib/directus";
-import { T, homeHref, productHref } from "@/lib/i18n";
+import { T, categoryHref, homeHref, productHref } from "@/lib/i18n";
 import { ProductView } from "./ProductView";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
@@ -55,7 +55,7 @@ export async function ProductPage({ slug, lang }: { slug: string; lang: Lang }) 
           {p.category && (
             <>
               {" › "}
-              <Link href="#">{p.category.name}</Link>
+              <Link href={categoryHref(lang, p.category.slug)}>{p.category.name}</Link>
             </>
           )}
           {" › "}

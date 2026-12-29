@@ -8,6 +8,22 @@ export const LOCALE: Record<Lang, string> = { en: "en-US", pl: "pl-PL" };
 export const productHref = (lang: Lang, slug: string) =>
   lang === "en" ? `/food/${slug}` : `/pl/produkt/${slug}`;
 export const homeHref = (lang: Lang) => (lang === "en" ? "/" : "/pl");
+export const categoryHref = (lang: Lang, slug: string) =>
+  lang === "en" ? `/foods/${slug}` : `/pl/produkty/${slug}`;
+export const searchHref = (lang: Lang) => (lang === "en" ? "/search" : "/pl/szukaj");
+
+// Colour and shape of each category ("district"), from Greg's design.
+// Keyed by the English slug, so both languages match.
+export const DISTRICT_STYLE: Record<string, { color: string; radius: string }> = {
+  "vegetables": { color: "#45b551", radius: "50%" },
+  "fruit": { color: "#e6a000", radius: "50% 50% 50% 8px" },
+  "meat-and-fish": { color: "#e0563b", radius: "10px" },
+  "dairy-and-eggs": { color: "#d9dbe0", radius: "50% 50% 40% 40%" },
+  "grains-and-bread": { color: "#e39d57", radius: "14px 14px 6px 6px" },
+  "sweets-and-bars": { color: "#7a4b24", radius: "6px" },
+};
+export const districtStyle = (enSlug: string | null) =>
+  (enSlug && DISTRICT_STYLE[enSlug]) || { color: "#b9bbc1", radius: "50%" };
 
 export const T = {
   en: {
@@ -54,6 +70,31 @@ export const T = {
     footer: ["Data sources", "Rating methodology", "About"],
     footerNote: "Data: USDA FoodData Central and other open databases. Values may be combined and recalculated.",
     loading: "Loading…",
+    homeTitle: "kcalifornia: calories and nutrition facts for every food",
+    homeDescription: "How many calories, and is it worth it. Nutrition facts, color ratings and research summaries for every food, from open data.",
+    eyebrow: "City of calories",
+    homeH1: "How many calories, and is it worth it. Every food in one place",
+    homeLead: "Nutrition facts, four color ratings, colors for health conditions, and research summaries written simply or in depth.",
+    searchButton: "Search",
+    searchExample: (name: string) => `${name.toLowerCase()} calories`,
+    districts: "Districts",
+    foodsCount: (n: number) => `${n} ${n === 1 ? "food" : "foods"}`,
+    mostSearched: "Most searched",
+    kcalPer100: (k: string) => `${k} calories per 100 g`,
+    ratingsSoon: "Ratings coming soon",
+    howToRead: "How to read the colors",
+    legendLong: ["the best choice", "eat freely", "in moderation", "rarely"],
+    legendNote: "The same signs as in the MyProportion app. Ratings are calculated from data using a public methodology.",
+    appTitle: "The kcalifornia app. Coming soon",
+    appText: "The same data on your phone. Mark your health conditions and foods get colors for you. Your profile stays on your phone.",
+    categoryTitle: (name: string) => `${name}: calories and nutrition facts | kcalifornia`,
+    categoryDescription: (name: string, count: string) => `${name}: calories per 100 g and nutrition facts for ${count}.`,
+    searchTitle: "Search | kcalifornia",
+    searchHeading: (q: string) => `Results for “${q}”`,
+    searchEmpty: (q: string) => `No foods match “${q}” yet.`,
+    searchPrompt: "Type a food, e.g. tomato.",
+    searchTry: "Try one of these:",
+    resultsCount: (n: number) => `${n} ${n === 1 ? "food" : "foods"}`,
   },
   pl: {
     searchLabel: "Szukaj produktów",
@@ -99,5 +140,30 @@ export const T = {
     footer: ["Źródła danych", "Metodologia ocen", "O nas"],
     footerNote: "Dane: USDA FoodData Central i inne otwarte bazy danych. Wartości mogą być łączone i przeliczane.",
     loading: "Wczytywanie…",
+    homeTitle: "kcalifornia: kalorie i wartości odżywcze produktów",
+    homeDescription: "Ile kalorii i czy warto. Wartości odżywcze, kolorowe oceny i streszczenia badań dla każdego produktu, z otwartych danych.",
+    eyebrow: "Miasto kalorii",
+    homeH1: "Ile kalorii i czy warto. Każdy produkt w jednym miejscu",
+    homeLead: "Wartości odżywcze, cztery kolorowe oceny, kolory przy chorobach i streszczenia badań – w prostej albo szczegółowej wersji.",
+    searchButton: "Szukaj",
+    searchExample: (name: string) => `${name.toLowerCase()} kcal`,
+    districts: "Dzielnice",
+    foodsCount: (n: number) => `${n} ${n === 1 ? "produkt" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "produkty" : "produktów"}`,
+    mostSearched: "Najczęściej wyszukiwane",
+    kcalPer100: (k: string) => `${k} kcal w 100 g`,
+    ratingsSoon: "Oceny wkrótce",
+    howToRead: "Jak czytać kolory",
+    legendLong: ["najlepszy wybór", "jedz swobodnie", "z umiarem", "rzadko"],
+    legendNote: "Te same oznaczenia co w aplikacji MyProportion. Oceny liczymy z danych według publicznej metodologii.",
+    appTitle: "Aplikacja kcalifornia. Wkrótce",
+    appText: "Te same dane w telefonie. Zaznacz swoje choroby, a produkty dostaną kolory dla Ciebie. Twój profil zostaje w telefonie.",
+    categoryTitle: (name: string) => `${name}: kalorie i wartości odżywcze | kcalifornia`,
+    categoryDescription: (name: string, count: string) => `${name}: kalorie w 100 g i wartości odżywcze – ${count}.`,
+    searchTitle: "Szukaj | kcalifornia",
+    searchHeading: (q: string) => `Wyniki dla „${q}”`,
+    searchEmpty: (q: string) => `Nie mamy jeszcze produktu „${q}”.`,
+    searchPrompt: "Wpisz produkt, np. pomidor.",
+    searchTry: "Spróbuj jednego z tych:",
+    resultsCount: (n: number) => `${n} ${n === 1 ? "produkt" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "produkty" : "produktów"}`,
   },
 };
