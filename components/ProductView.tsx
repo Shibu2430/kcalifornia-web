@@ -116,6 +116,8 @@ export function ProductView({ lang, name, categoryName, variants, defaultVariant
     const gs = norms.sets.find((x) => x.code === c);
     return gs ? (lang === "pl" ? gs.name_pl : gs.name_en) : c;
   };
+  // Children and teenagers: "Boys / Girls" instead of "Men / Women"
+  const young = (norms.groups.find((x) => x.code === group)?.age_from ?? 99) < 19;
   const groupLabel = (() => {
     const g = norms.groups.find((x) => x.code === group);
     return g ? (lang === "pl" ? g.label_pl : g.label_en) : "";
@@ -279,6 +281,11 @@ export function ProductView({ lang, name, categoryName, variants, defaultVariant
                           if (next.length) setAvgSets(next);
                         }}
                       >
+                        {on && (
+                          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        )}
                         {setName(gs.code)}
                       </button>
                     );
@@ -289,7 +296,7 @@ export function ProductView({ lang, name, categoryName, variants, defaultVariant
           )}
 
           <div className="nf-table">
-            <div className="nf-dvhead" aria-label={t.pctOf}><span>{t.men}</span><span>{t.women}</span></div>
+            <div className="nf-dvhead" aria-label={t.pctOf}><span>{young ? t.boys : t.men}</span><span>{young ? t.girls : t.women}</span></div>
             {MAIN.map(row)}
             {showAll && extra.map((n) => row(n.code))}
           </div>
