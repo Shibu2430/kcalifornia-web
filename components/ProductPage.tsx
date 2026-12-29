@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProductPage, type Lang } from "@/lib/directus";
+import { getNormTable, getProductPage, type Lang } from "@/lib/directus";
 import { T, homeHref, productHref } from "@/lib/i18n";
 import { ProductView } from "./ProductView";
 import { SiteHeader } from "./SiteHeader";
@@ -28,8 +28,8 @@ export async function productMetadata(slug: string, lang: Lang): Promise<Metadat
     description:
       p.metaDescription ??
       (lang === "en"
-        ? `${p.name}: ${k !== null ? `${k} calories per 100 g. ` : ""}Nutrition facts, portions and % Daily Value from USDA data.`
-        : `${p.name}: ${k !== null ? `${k} kcal w 100 g. ` : ""}Wartości odżywcze, porcje i % RWS na podstawie danych USDA.`),
+        ? `${p.name}: ${k !== null ? `${k} calories per 100 g. ` : ""}Nutrition facts, portions and % of daily norms for men and women.`
+        : `${p.name}: ${k !== null ? `${k} kcal w 100 g. ` : ""}Wartości odżywcze, porcje i % normy dla kobiet i mężczyzn.`),
     alternates: {
       canonical: self,
       // hreflang: tells search engines which page is the same food in the other language
@@ -41,7 +41,7 @@ export async function productMetadata(slug: string, lang: Lang): Promise<Metadat
 }
 
 export async function ProductPage({ slug, lang }: { slug: string; lang: Lang }) {
-  const p = await getProductPage(slug, lang);
+  const [p, norms] = await Promise.all([getProductPage(slug, lang), getNormTable()]);
   if (!p) notFound();
   const t = T[lang];
   const other: Lang = lang === "en" ? "pl" : "en";
@@ -68,7 +68,7 @@ export async function ProductPage({ slug, lang }: { slug: string; lang: Lang }) 
           variants={p.variants}
           defaultVariantId={p.defaultVariantId}
           nutrients={p.nutrients}
-          dailyValues={p.dailyValues}
+          norms={norms}
         />
       </main>
       <SiteFooter lang={lang} />

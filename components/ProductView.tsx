@@ -2,8 +2,9 @@
 // The interactive part of a product page: variant buttons, the
 // "100 g / typical portion" switch, nutrition table and macro chart.
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { Lang, Nutrient, VariantData } from "@/lib/directus";
+import { normFor, setFromTimeZone, SEXES, type NormTable } from "@/lib/norms";
 import { formatAmount, gramsToOz, withUnit } from "@/lib/format";
 import { LOCALE, T } from "@/lib/i18n";
 
@@ -35,15 +36,61 @@ type Props = {
   variants: VariantData[];
   defaultVariantId: string | null;
   nutrients: Nutrient[];
-  dailyValues: Record<string, number>;
+  norms: NormTable;
 };
 
-export function ProductView({ lang, name, categoryName, variants, defaultVariantId, nutrients, dailyValues }: Props) {
+const WORLD = "WORLD";
+const STORE = "kcal-norms"; // the visitor's own choice, kept in this browser only
+
+type Saved = { set?: string; group?: string; avg?: string[] };
+const noSubscribe = () => () => {};
+// Time zone and saved choice, as one string so React can compare it
+function readBrowser(): string {
+  let stored = "";
+  try { stored = localStorage.getItem(STORE) ?? ""; } catch { /* storage blocked */ }
+  return `${Intl.DateTimeFormat().resolvedOptions().timeZone ?? ""}\n${stored}`;
+}
+function parseSaved(browser: string | null): Saved {
+  if (!browser) return {};
+  try { return JSON.parse(browser.slice(browser.indexOf("\n") + 1) || "{}") as Saved; } catch { return {}; }
+}
+
+export function ProductView({ lang, name, categoryName, variants, defaultVariantId, nutrients, norms }: Props) {
   const [variantId, setVariantId] = useState(
     variants.find((v) => v.id === defaultVariantId)?.id ?? variants[0]?.id,
   );
   const [perPortion, setPerPortion] = useState(false);
   const [showAll, setShowAll] = useState(false);
+
+  // Which norms the % columns use. The server renders the language's
+  // country (what search engines see); in the browser the visitor's
+  // earlier choice wins, then their location (time zone), then language.
+  const setCodes = norms.sets.map((s) => s.code);
+  const langSet = lang === "pl" ? "PL" : "US";
+  const browser = useSyncExternalStore(noSubscribe, readBrowser, () => null);
+  const saved = parseSaved(browser);
+  const fromLocation = browser ? setFromTimeZone(browser.split("\n")[0]) : null;
+  const valid = (c: string | null | undefined): c is string => !!c && (c === WORLD || setCodes.includes(c));
+
+  const [chosenSet, setChosenSet] = useState<string | null>(null);
+  const [chosenGroup, setChosenGroup] = useState<string | null>(null);
+  const [chosenAvg, setChosenAvg] = useState<string[] | null>(null);
+
+  const normSet = [chosenSet, saved.set, fromLocation, langSet, setCodes[0]].find(valid) ?? WORLD;
+  const group =
+    [chosenGroup, saved.group].find((g) => !!g && norms.groups.some((x) => x.code === g)) ??
+    norms.groups.find((g) => g.is_default)?.code ?? norms.groups[0]?.code ?? "";
+  const savedAvg = saved.avg?.filter((c) => setCodes.includes(c));
+  const avgSets = chosenAvg ?? (savedAvg?.length ? savedAvg : setCodes);
+
+  const remember = (next: Saved) => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ ...saved, ...next }));
+    } catch { /* storage blocked: the choice lasts for this page only */ }
+  };
+  const setNormSet = (c: string) => { setChosenSet(c); remember({ set: c }); };
+  const setGroup = (g: string) => { setChosenGroup(g); remember({ group: g }); };
+  const setAvgSets = (a: string[]) => { setChosenAvg(a); remember({ avg: a }); };
 
   const t = T[lang];
   const loc = LOCALE[lang];
@@ -64,18 +111,37 @@ export function ProductView({ lang, name, categoryName, variants, defaultVariant
   const macroTotal = macroKcal.reduce((s, m) => s + m.kcal, 0);
   const macroPct = macroKcal.map((m) => ({ ...m, pct: macroTotal ? (m.kcal / macroTotal) * 100 : 0 }));
 
+  const activeSets = normSet === WORLD ? avgSets : [normSet];
+  const setName = (c: string) => {
+    const gs = norms.sets.find((x) => x.code === c);
+    return gs ? (lang === "pl" ? gs.name_pl : gs.name_en) : c;
+  };
+  const groupLabel = (() => {
+    const g = norms.groups.find((x) => x.code === group);
+    return g ? (lang === "pl" ? g.label_pl : g.label_en) : "";
+  })();
+  const sourceText = activeSets
+    .map((c) => norms.sets.find((x) => x.code === c))
+    .filter(Boolean)
+    .map((gs) => `${gs!.publisher}${gs!.year ? ` (${gs!.year})` : ""}`)
+    .join("; ");
+
   const row = (code: string) => {
     const n = byCode[code];
     if (!n) return null;
     const amount = variant.values[code];
-    const dv = dailyValues[code];
     return (
       <div className="nf-row" key={code}>
         <span className="nf-name">{label(n)}</span>
         <strong>{amount === undefined ? <span className="muted">{t.noData}</span> : withUnit(amount * factor, n.unit, loc, lang)}</strong>
-        <span className="nf-dv">
-          {amount !== undefined && dv ? `${Math.round(((amount * factor) / dv) * 100)}%` : "—"}
-        </span>
+        {SEXES.map((sex) => {
+          const norm = normFor(norms.values, activeSets, group, sex, code);
+          return (
+            <span className="nf-dv" key={sex}>
+              {amount !== undefined && norm ? `${Math.round(((amount * factor) / norm) * 100)}%` : "—"}
+            </span>
+          );
+        })}
       </div>
     );
   };
@@ -178,8 +244,52 @@ export function ProductView({ lang, name, categoryName, variants, defaultVariant
             </div>
           )}
 
+          {norms.sets.length > 0 && (
+            <div className="norms">
+              <label>
+                {t.normsCountry}
+                <select value={normSet} onChange={(e) => setNormSet(e.target.value)}>
+                  {norms.sets.map((gs) => (
+                    <option key={gs.code} value={gs.code}>{setName(gs.code)}</option>
+                  ))}
+                  <option value={WORLD}>{t.worldAverage}</option>
+                </select>
+              </label>
+              <label>
+                {t.normsAge}
+                <select value={group} onChange={(e) => setGroup(e.target.value)}>
+                  {norms.groups.map((g) => (
+                    <option key={g.code} value={g.code}>{lang === "pl" ? g.label_pl : g.label_en}</option>
+                  ))}
+                </select>
+              </label>
+              {normSet === WORLD && (
+                <div className="avg" role="group" aria-label={t.averageOf}>
+                  <span>{t.averageOf}</span>
+                  {norms.sets.map((gs) => {
+                    const on = avgSets.includes(gs.code);
+                    return (
+                      <button
+                        key={gs.code}
+                        className={`chip ${on ? "chip-on" : ""}`}
+                        aria-pressed={on}
+                        onClick={() => {
+                          // keep at least one country in the average
+                          const next = on ? avgSets.filter((c) => c !== gs.code) : [...avgSets, gs.code];
+                          if (next.length) setAvgSets(next);
+                        }}
+                      >
+                        {setName(gs.code)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="nf-table">
-            <div className="nf-dvhead"><span>{t.dvHead}</span></div>
+            <div className="nf-dvhead" aria-label={t.pctOf}><span>{t.men}</span><span>{t.women}</span></div>
             {MAIN.map(row)}
             {showAll && extra.map((n) => row(n.code))}
           </div>
@@ -188,7 +298,7 @@ export function ProductView({ lang, name, categoryName, variants, defaultVariant
               {showAll ? t.showFewer : t.showAll(extra.length)}
             </button>
           )}
-          <p className="muted small">{t.dvNote}</p>
+          <p className="muted small">{t.normNote(groupLabel, sourceText || "—")}</p>
         </div>
 
         {/* Health conditions: placeholders until the colour rules are agreed */}

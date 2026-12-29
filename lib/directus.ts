@@ -2,10 +2,11 @@
 // Runs on the server only: the token never reaches the browser.
 import "server-only";
 import { cacheLife } from "next/cache";
+import { buildNormValues, type AgeGroup, type GuidelineSet, type NormRow, type NormTable } from "./norms";
 
 export type Lang = "en" | "pl";
 
-// Which market each language belongs to (portions, Daily Values)
+// Which market each language belongs to (portions)
 const MARKET: Record<Lang, string> = { en: "US", pl: "PL" };
 
 // While building the site, the content is still in "draft".
@@ -61,7 +62,6 @@ export type ProductPageData = {
   defaultVariantId: string | null;
   variants: VariantData[];
   nutrients: Nutrient[];
-  dailyValues: Record<string, number>; // nutrient code -> amount
 };
 
 type Translation = { lang: string; [k: string]: unknown };
@@ -116,7 +116,7 @@ export async function getProductPage(slug: string, lang: Lang): Promise<ProductP
       translations: { lang: string; label: string }[];
     }[];
   };
-  const [variants, values, nutrients, dvs] = await Promise.all([
+  const [variants, values, nutrients] = await Promise.all([
     directus<V[]>("/items/variants", {
       "filter[product_id][_eq]": product.id,
       ...published("status"),
@@ -142,12 +142,6 @@ export async function getProductPage(slug: string, lang: Lang): Promise<ProductP
       sort: "sort_order",
       limit: "-1",
       fields: "code,name_en,name_pl,unit,nutrient_group,sort_order",
-    }),
-    directus<{ amount: string; nutrient_id: { code: string } }[]>("/items/reference_intakes", {
-      "filter[market_id][code][_eq]": market,
-      "filter[kind][_in]": lang === "en" ? "daily_value" : "reference_intake",
-      limit: "-1",
-      fields: "amount,nutrient_id.code",
     }),
   ]);
 
@@ -185,6 +179,54 @@ export async function getProductPage(slug: string, lang: Lang): Promise<ProductP
     defaultVariantId: product.default_variant_id,
     variants: variantData,
     nutrients,
-    dailyValues: Object.fromEntries(dvs.map((d) => [d.nutrient_id.code, Number(d.amount)])),
   };
+}
+
+// ---------------------------------------------------------------------
+// Nutrient norms for people (PL, EU, UK, US), one table for all pages.
+// Until Greg approves them the norms are "needs_review"; drafts mode
+// shows them, the live site only shows approved ones.
+// ---------------------------------------------------------------------
+export async function getNormTable(): Promise<NormTable> {
+  "use cache";
+  cacheLife("minutes");
+
+  const [sets, groups, rows] = await Promise.all([
+    directus<(GuidelineSet & { year: number | null })[]>("/items/guideline_sets", {
+      "filter[is_active][_eq]": "true",
+      sort: "sort_order",
+      limit: "-1",
+      fields: "code,name_en,name_pl,publisher,document_title,year,url",
+    }),
+    directus<{ code: string; label_en: string; label_pl: string; age_from: string; age_to: string | null; is_default: boolean }[]>(
+      "/items/site_age_groups",
+      { sort: "sort_order", limit: "-1", fields: "code,label_en,label_pl,age_from,age_to,is_default" },
+    ),
+    directus<{
+      sex: "male" | "female"; age_from: string; age_to: string | null; kind: NormRow["kind"];
+      amount: string; basis: NormRow["basis"];
+      guideline_set_id: { code: string }; nutrient_id: { code: string };
+    }[]>("/items/norm_values", {
+      ...(INCLUDE_DRAFTS ? {} : { "filter[status][_eq]": "approved" }),
+      limit: "-1",
+      fields: "sex,age_from,age_to,kind,amount,basis,guideline_set_id.code,nutrient_id.code",
+    }),
+  ]);
+
+  const ageGroups: AgeGroup[] = groups.map((g) => ({
+    ...g,
+    age_from: Number(g.age_from),
+    age_to: g.age_to === null ? null : Number(g.age_to),
+  }));
+  const normRows: NormRow[] = rows.map((r) => ({
+    set: r.guideline_set_id.code,
+    nutrient: r.nutrient_id.code,
+    sex: r.sex,
+    age_from: Number(r.age_from),
+    age_to: r.age_to === null ? null : Number(r.age_to),
+    kind: r.kind,
+    amount: Number(r.amount),
+    basis: r.basis,
+  }));
+  return { sets, groups: ageGroups, values: buildNormValues(normRows, ageGroups) };
 }
